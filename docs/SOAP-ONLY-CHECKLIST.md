@@ -233,21 +233,23 @@ settings page, or `admin/log.php`) after each.
 - [ ] **C1 — ATS callback is live** (§4.8): confirm the ATS→Moodle web-service
   endpoint, token and service account are configured on the ATS side **before**
   relying on enrolment sync.
-- [ ] **C2 — Enrolment sync** for one member:
+- [ ] **C2 — Single-member sync (the safe test).** Do the first live sync for **one**
+  member from the manual Sync page (`admin/sync.php`), **not** the scheduled task:
+  enter the test member's ID and run Enrolments / Cancellations / Groups. The page
+  requires a member ID, confirms before it writes, and passes that one ID through
+  (`sync_orders($id)` and friends), so only that member is touched. Confirm the
+  expected member is enrolled / suspended in the mapped course (check the Moodle logs
+  for the `user_enrolment_created` cluster).
+- [ ] **C3 — Full (all-user) sync — site-wide write, not a per-member test.** The
+  scheduled tasks sync **every** user (`sync_orders(null)` and friends), so run them
+  only when you intend a full sync; on production treat this as a site-wide write
+  needing approval:
   ```bash
   php admin/cli/scheduled_task.php --execute='\local_membershipbridge\task\sync_enrollments_task'
-  ```
-  Confirm the expected member is enrolled into the mapped course (and check the
-  Moodle logs for the `user_enrolment_created` cluster).
-- [ ] **C3 — Cancellation sync**:
-  ```bash
   php admin/cli/scheduled_task.php --execute='\local_membershipbridge\task\sync_cancellations_task'
-  ```
-- [ ] **C4 — Group sync** (SOAP `UpdateMoodleGroups`):
-  ```bash
   php admin/cli/scheduled_task.php --execute='\local_membershipbridge\task\sync_groups_task'
   ```
-- [ ] **C5 — Tutorial groups (REST, only if wanted):** this needs the REST settings
+- [ ] **C4 — Tutorial groups (REST, only if wanted):** this needs the REST settings
   even on a SOAP site (§4.7), and defaults to dry run. See `SETUP.md` §6.
 
 ### D. Developer / CI checks (when changing the plugin)
