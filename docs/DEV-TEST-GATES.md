@@ -1,0 +1,127 @@
+# Final dev-test gates
+
+A focused pre-flight for the final pre-production dev test: a **Catalyst-maintained
+copy of production Moodle** paired with the **dev iMIS**, run while ASI's IQA
+API-endpoint block is in effect. It complements `CHANGEOVER-CHECKLIST.md` §S (staging
+rehearsal), §R (registration sync) and §T (tutorial groups) — read those for the full
+procedure; this is the short list of things that bite *this* test specifically.
+
+> Keep real hostnames, tokens and service-account names in the internal runbook, **not**
+> in this repo. The placeholders below (`<dev-imis>`, `<staging-moodle>`, …) stand in
+> for them.
+
+Work top to bottom. Gates 1–3 are about not writing to the wrong place; gates 4–6 are
+the checks this round of testing surfaced.
+
+## 1. Stop the prod copy writing to production (before its first cron run)
+
+A copy of production Moodle carries production's `local_membershipbridge` settings, and
+every push toggle defaults **on** — so its first cron run can write to **production
+iMIS/ATS**. It is a managed host, so **Catalyst** pins the settings in the staging
+`config.php` to the **dev** iMIS/ATS and blocks mail, before cron runs:
+
+```php
+$CFG->forced_plugin_settings['local_membershipbridge'] = [
+    'wsdl_url'         => '<dev ATS WSDL>',
+    'service_endpoint' => '<dev ATS .asmx endpoint>',   // force even if prod leaves it blank
+    'auth_token'       => '<dev ATS token>',
+    'rest_base_url'    => 'https://<dev-imis>',
+    'rest_username'    => '<dev service account>',
+    'rest_password'    => '<dev service-account password>',
+];
+$CFG->noemailever = true;   // the copy holds real member emails
+```
+
+If they cannot force these, do **not** let cron run. Managed hosts may offer no shell —
+ask Catalyst to enable *Run now* for scheduled tasks (needs *Path to PHP CLI*), or to run
+named tasks / the CLI back-fill on request.
+
+## 2. Endpoint alignment — both directions point at the test pair
+
+- [ ] **Inbound (iMIS → Moodle):** the dev iMIS `MOODLE_SETTINGS` `REST_ENDPOINT` +
+  `WEBSERVICE_TOKEN` point at the **Catalyst staging** Moodle
+  (`https://<staging-moodle>/webservice/rest/server.php`) — not a personal dev box, and
+  never production. `REST_ENDPOINT` is the real gate (§D).
+- [ ] **Outbound (Moodle → iMIS):** the Moodle plugin's REST/WSDL settings point at the
+  **dev** iMIS/ATS (gate 1).
+- [ ] SSO URLs in `MOODLE_SETTINGS` confirm which iMIS instance the bridge is wired to.
+
+## 3. Two new network allowlists
+
+Because the Catalyst host has never talked to the dev bridge before, both legs are new:
+
+- [ ] **ATS/iDMS egress IP → allowed on the Catalyst WAF** for
+  `/webservice/rest/server.php`, or the inbound callback is blocked with a host-layer
+  **403** before it reaches Moodle (§D).
+- [ ] **Catalyst staging egress IP → allowed on the dev ATS `wsmoodle` bridge**, or the
+  copy's outbound SOAP pushes/syncs fail with **ResultCode 2 / "WebService Access is
+  denied"** (§D).
+- [ ] Verify reachability **from the ATS/iDMS host**: `curl -v <REST_ENDPOINT>` should
+  return HTTP 200 with `<EXCEPTION>invalidtoken</EXCEPTION>`.
+
+## 4. REST auth uses a dedicated service account — not a person's login
+
+- [ ] The *REST username / password* are a **dedicated iMIS service account**
+  (`RemoteService` + least-privilege roles), **never** a person's login.
+
+Why it matters, and why now: a personal login breaks the moment that person's password
+is reset or MFA is enforced — which is exactly ASI's current recommended remediation for
+the security event — and repeated failed password grants trip iMIS's **login rate
+limiter** and look suspicious to monitoring during an active investigation. It also
+attributes every integration write to that person in iMIS Change History.
+
+How to check: in the plugin **audit log**, a `token` operation that errors with
+`HTTP 400: The user name or password is incorrect … <someone@…>` shows the account in
+use — confirm it is the service account, not a staff member. Also confirm the service
+account is **excluded** from any Staff-site MFA that would break the password grant.
+(Refs: `DIRECT-REST-ARCHITECTURE.md` §4; `CHANGEOVER-CHECKLIST.md` §T1/§R1.)
+
+## 5. The registrations IQA must include cancelled rows
+
+- [ ] The registrations IQA returns **active *and* cancelled** registrations, each with a
+  `Status` (blank = active; a cancelled code, default `C`, = cancelled).
+
+Why: the registration sync suspends a member only when their rows for a course are
+**present and all cancelled**; a member with **no rows at all is left alone**
+(`classes/registration/registration_sync.php`). So an **active-only** IQA never suspends
+a cancellation — the member stays enrolled, and a "0 suspensions" dry run looks clean
+while actually being blind to cancellations.
+
+Test it correctly: pick a member whose registrations **for the mapped course are all
+cancelled** — no remaining active registration for that course. The sync aggregates by
+(member, course) and keeps anyone with an active row enrolled, so cancelling just one of
+several for the same course *should* leave them enrolled; testing that case would wrongly
+look like a failure. With registration dry-run **off**, re-run the cancellation sync and
+read the task report → confirm that member is **suspended** (grades/completion kept). A
+genuinely all-cancelled member left enrolled points to the IQA being active-only (no
+cancelled rows surfaced — `CHANGEOVER-CHECKLIST.md` §R1).
+
+## 6. IQA reads work under ASI's endpoint block
+
+ASI has blocked four endpoints (`Query`, `QueryService`, `Content`, `ContentService`);
+**GET-based IQA (`GET /api/iqa?QueryName=…`) still works**. The plugin uses only
+GET-by-name IQA plus `/api/Activity` and GenericEntity reads — none of the blocked four.
+
+- [ ] In the audit log, the `GET /api/iqa?QueryName=…` reads are **success**.
+- [ ] Tell the error types apart: `HTTP 403` on a read = the ASI block; `HTTP 0: The URL
+  is blocked` = **Moodle's own cURL security** (check `rest_base_url` and Site admin →
+  Security → HTTP security → blocked hosts / allowed ports), **not** ASI; `HTTP 0:
+  timed out` = transient reachability.
+- [ ] Know exactly what is protected. A **detected** failure (an HTTP error, or an
+  unreadable / non-JSON body) makes the read **throw**, and a **completely empty** read
+  **aborts** — neither changes anything. But a *successful* `200` carrying a **silently
+  incomplete** row set is **not** detected: group reconciliation could then remove members
+  whose rows were dropped (the removal guard only blocks a removal of **10+** that is also
+  over the guard %, so a smaller group can still be emptied), and cancellation could
+  suspend a member whose active row was omitted. So during the outage treat a clean-looking
+  but short result with suspicion — don't assume every short read is harmless.
+
+## Reading the results
+
+- A **success** row in the audit log means the HTTP call worked, **not** that an event
+  code mapped to a course. Read the **dry-run / task report** for `no Moodle course
+  mapped` skips — important given the dev-iMIS vs prod-copy course-id question.
+- Watch **both** logs: the plugin audit log (outbound pushes) **and** Moodle's
+  web-service / event logs (inbound create/enrol, which bypass the plugin log).
+- Dry-run everything first; confirm records land **in iMIS**, not just a green audit row
+  (set *SOAP success ResultCodes* so a bad `ResultCode` counts as a failure).
