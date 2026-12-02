@@ -47,10 +47,11 @@ Three things to remember:
    `VENDOR-ARCHITECTURE.md`). So the Moodle-side settings being correct is not
    enough on its own — the ATS→Moodle callback (Moodle web-service endpoint,
    token and service account) must also be configured on the ATS side.
-   *(This is an inference from `VENDOR-ARCHITECTURE.md` and the SOAP operation
-   names; confirm it against your actual ATS configuration before relying on it.)*
-   Sending results (completions/scores) has no such dependency — it is one-way
-   outbound.
+   *(This mechanism is documented in `CHANGEOVER-CHECKLIST.md` §C/§D and was proven
+   end to end on dev — it is not a guess. What varies per environment is whether the
+   callback is wired and reachable: confirm `REST_ENDPOINT`, the token and the service
+   account for the Moodle you are using.)* Sending results (completions/scores) has no
+   such dependency — it is one-way outbound.
 
 3. **Credit type and value are not sent over SOAP.** `MoodleUpdate` carries
    `type = Completion` and an empty `value`; iMIS derives the CEU from the product
@@ -154,8 +155,11 @@ If *Enable tutorial group sync* is on but the REST settings are blank, the task 
 "REST connection not configured; skipping" and does nothing.
 
 ### 4.8 Enrolment sync depends on the ATS callback (repeat of §1 note 2)
-The plugin triggering the sync is not the same as users being enrolled — confirm the
-ATS→Moodle callback is live.
+The plugin triggering the sync is not the same as users being enrolled: ATS calls back
+into Moodle's web service to do the enrol. This mechanism is documented in
+`CHANGEOVER-CHECKLIST.md` §C/§D and was proven on dev, so it is not in doubt — what to
+confirm per environment is that the callback is wired and reachable (`REST_ENDPOINT`,
+token, service account, and the two network allowlists in `DEV-TEST-GATES.md` §3).
 
 ### 4.9 Member ID source default may not match your SSO
 The default is *username*. If your SSO (e.g. SAML2) matches members on **ID
