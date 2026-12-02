@@ -87,9 +87,14 @@ Why: the registration sync suspends a member only when their rows for a course a
 a cancellation — the member stays enrolled, and a "0 suspensions" dry run looks clean
 while actually being blind to cancellations.
 
-Test it: cancel one registration in iMIS → re-run the cancellation sync → confirm that
-member is **suspended** (grades/completion kept). If they are not, the IQA is
-active-only and needs cancelled rows surfaced (`CHANGEOVER-CHECKLIST.md` §R1).
+Test it correctly: pick a member whose registrations **for the mapped course are all
+cancelled** — no remaining active registration for that course. The sync aggregates by
+(member, course) and keeps anyone with an active row enrolled, so cancelling just one of
+several for the same course *should* leave them enrolled; testing that case would wrongly
+look like a failure. With registration dry-run **off**, re-run the cancellation sync and
+read the task report → confirm that member is **suspended** (grades/completion kept). A
+genuinely all-cancelled member left enrolled points to the IQA being active-only (no
+cancelled rows surfaced — `CHANGEOVER-CHECKLIST.md` §R1).
 
 ## 6. IQA reads work under ASI's endpoint block
 
@@ -102,9 +107,14 @@ GET-by-name IQA plus `/api/Activity` and GenericEntity reads — none of the blo
   is blocked` = **Moodle's own cURL security** (check `rest_base_url` and Site admin →
   Security → HTTP security → blocked hosts / allowed ports), **not** ASI; `HTTP 0:
   timed out` = transient reachability.
-- [ ] On a blocked or short read the plugin **throws and makes no changes** (empty-read
-  abort + removal/suspension guard), so an outage cannot empty groups or mass-suspend —
-  no data damage either way.
+- [ ] Know exactly what is protected. A **detected** failure (an HTTP error, or an
+  unreadable / non-JSON body) makes the read **throw**, and a **completely empty** read
+  **aborts** — neither changes anything. But a *successful* `200` carrying a **silently
+  incomplete** row set is **not** detected: group reconciliation could then remove members
+  whose rows were dropped (the removal guard only blocks a removal of **10+** that is also
+  over the guard %, so a smaller group can still be emptied), and cancellation could
+  suspend a member whose active row was omitted. So during the outage treat a clean-looking
+  but short result with suspicion — don't assume every short read is harmless.
 
 ## Reading the results
 
