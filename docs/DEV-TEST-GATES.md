@@ -80,6 +80,18 @@ account is **excluded** from any Staff-site MFA that would break the password gr
 
 - [ ] The registrations IQA returns **active *and* cancelled** registrations, each with a
   `Status` (blank = active; a cancelled code, default `C`, = cancelled).
+- [ ] **Active rows must be blank, not the word "Active".** The status match is a
+  case-insensitive *substring* test against the *Cancelled status codes* setting
+  (`reg_cancelled_codes`, default `C`). The word "Active" contains a `c`, so an IQA that
+  returns "Active" for active rows would read them as **cancelled** and suspend them.
+  Return an **empty** `Status` for active, and a value containing the code (e.g. `C`, or
+  `Cancelled`) for cancelled — and match whatever iMIS actually emits to the setting.
+- [ ] **Do not map iMIS's active-registration flag to `IsActiveRegistration` / `IsActive`.**
+  A row whose `IsActiveRegistration` is **false** is skipped *before* its status is ever
+  checked (`registration_sync.php`), so a cancelled registration that iMIS flags inactive
+  is **ignored, not suspended** — the opposite of what you want. Leave that column **out**
+  of the IQA (or use it only to drop rows you never want processed, e.g. voided ones), and
+  drive active-vs-cancelled off `Status` alone.
 
 Why: the registration sync suspends a member only when their rows for a course are
 **present and all cancelled**; a member with **no rows at all is left alone**
