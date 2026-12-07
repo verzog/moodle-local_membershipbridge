@@ -46,6 +46,38 @@ named tasks / the CLI back-fill on request.
   **dev** iMIS/ATS (gate 1).
 - [ ] SSO URLs in `MOODLE_SETTINGS` confirm which iMIS instance the bridge is wired to.
 
+### 2.1 `MOODLE_SETTINGS` quick-reference (the ATS-side repoint)
+
+The keys the ATS bridge reads from its iMIS General Lookup, for repointing a bridge to
+the test pair. Full detail and the gotchas are in `CHANGEOVER-CHECKLIST.md` §D and
+`VENDOR-ARCHITECTURE.md`; real URLs and the token live in the runbook, not here.
+`GetBridgeSettings` does **not** return `REST_ENDPOINT` or the token, so check those in
+the lookup table directly.
+
+| Key | What it is | Repoint action |
+|---|---|---|
+| `REST_ENDPOINT` | the write gate (enrol/unenrol callback) | **test** Moodle `/webservice/rest/server.php`; verify first |
+| `WEBSERVICE_TOKEN` | token for that endpoint (secret) | a token on the **test** Moodle service account |
+| `COURSE_URL` | course-link pattern only — not the gate | test Moodle `/course/view.php?id=` |
+| `FN_CORE_USER_GET_USERS` | → `core_user_get_users` | verify, not transposed |
+| `FN_CORE_USER_CREATE_USERS` | → `core_user_create_users` | verify |
+| `FN_CORE_USER_UPDATE_USERS` | → `core_user_update_users` | verify |
+| `FN_ENROL_MANUAL_ENROL_USERS` | → `enrol_manual_enrol_users` | verify |
+| `FN_ENROL_MANUAL_UNENROL_USERS` | → `local_membershipbridge_cancel_enrolment` | verify (suspend-not-unenrol) |
+| `GROUP_IQA_NAME` | empty → `UpdateMoodleGroups` no-op | keep empty (groups via REST) |
+| `IQA_FOLDER_NAME` / `CONTACT_DATA_IQA` | bridge IQA folder / contact IQA | point at the test iMIS paths |
+| `LOGIN_URL` / `*_NOT_AUTHORIZED_URL` | SSO pass-through URLs | test, if SSO in scope; confirms dev-vs-prod |
+| `ROLE_ID` / `AUTH_MODE` / `ACTIVITYTYPE` | `5` / `saml2` / `MOODLE` | keep |
+| `ALLOW_UPDATE_USERS` | `FALSE` | keep (mind the existing-user test) |
+| `API_DELAY_MILLISECONDS` / `DEFAULT_TWO_DIGIT_COUNTRY` | `250` / `AU` | keep |
+| `SSO_URL_PARAM` / `SSO_COURSEID_PARAM` / `IMIS_LOGIN_URL_PARAM` | `wstoken` / `id` / `doRedirect` | keep |
+| `COOKIE_DOMAIN` / `COOKIE_NAME` / `XMLRPC_ENDPOINT` | `imiscloud.com` / `NA` / `NA` | keep |
+
+Order: change `REST_ENDPOINT` **first** and confirm it reads the test Moodle (not
+production), then `WEBSERVICE_TOKEN`, then `COURSE_URL` and the SSO URLs. A `COURSE_URL`
+pointing at production is the usual tell that a bridge was cloned from prod — but it is
+**not** the write gate, so it never makes a sync safe on its own; `REST_ENDPOINT` does.
+
 ## 3. Two new network allowlists
 
 Because the Catalyst host has never talked to the dev bridge before, both legs are new:
