@@ -254,3 +254,84 @@ Sync provider is already **Direct REST API** (set in 7.0); keep *Registration sy
   web-service / event logs (inbound create/enrol, which bypass the plugin log).
 - Dry-run everything first; confirm records land **in iMIS**, not just a green audit row
   (set *SOAP success ResultCodes* so a bad `ResultCode` counts as a failure).
+
+## Run log
+
+### 2026-12-08 — Staging SOAP end-to-end pass
+
+Catalyst staging Moodle (prod copy) paired with the upgraded dev iMIS. SOAP transport
+exercised from the plugin's manual sync page; all paths confirmed:
+
+| Check | Result |
+|---|---|
+| Completion push → iMIS (`MoodleUpdate`) | pass |
+| Score note → iMIS (`MOODLENOTE`) | pass |
+| New order → create **new** user + enrol (`SendNewOrdersToMoodle`) | pass |
+| New order → enrol **existing** user, no create-collision strand | pass (2nd order) |
+| Cancellation → suspend, data kept (`SendCancelledOrdersToMoodle`) | pass |
+| Group sync (`UpdateMoodleGroups`) | pass |
+| Idempotent re-sync (already-sent order not re-pushed) | pass |
+
+Two gotchas cost real time — note them for prod cutover:
+
+1. **The inbound token must be on the hand-built service, not the plugin's own.** The ATS
+   `WEBSERVICE_TOKEN` was on the plugin's locked **Membership bridge** service (only
+   `get_completions_since` + `cancel_enrolment`), so `core_user_create_users` returned
+   `webservice_access_exception` however many functions were added to **ATS iMIS Bridge**.
+   The function list is edited on the hand-built service; the token must also be issued on
+   **that** service (§C). Capabilities (incl. ★ `webservice/rest:use`) live on the account's
+   **role**, never on the service's function list.
+2. **The target course must exist and be mapped in Moodle before its orders flow.** ATS
+   resolves each order's product to a Moodle course by ID number (e.g. `DERM_OCT26`). No
+   course, or an unmatched ID number, means nothing to enrol into. Launch sequence: create +
+   map the Moodle course first, then let its orders sync.
+
+Parity decision 3 (existing user + new order) passed: core create throws on an existing
+user, but ATS's get-then-create/enrol sequencing enrolled into the second course without
+stranding — the old vendor outage pattern did **not** recur.
+
+Still outstanding from this run: move the inbound service account off **Manager** to a
+least-privilege role before go-live; keep **one writer** per course (don't run SOAP orders
+and the REST registration pull against the same courses).
+
+### 2026-12-08 — Staging REST registration-pull validation + two vendor blockers
+
+Direct REST transport exercised against the upgraded dev iMIS (`sccadev`). Authentication,
+the registrations IQA read, and the registration pull end-to-end all pass; two
+environment-side blockers are logged for the vendors, neither a plugin fault.
+
+| Check | Result |
+|---|---|
+| REST auth (OAuth password grant → bearer token) | pass (service account) |
+| Registrations IQA read, all pages | pass |
+| Registration pull dry-run: read → map → enrol logic → report, no writes | pass |
+| Course mapping by **ID number** (same basis as SOAP) | pass |
+| Parameterised lookup IQA (`&Parameter=` prompt) | fail — HTTP 400 on upgraded iMIS |
+| REST call from the Catalyst staging server | fail — HTTP 500 (egress IP) |
+
+Findings, for prod cutover:
+
+1. **Authenticate with the dedicated service account, not a named user login.** The pull uses
+   the iMIS service account; a named user login (even a valid one) is the wrong choice and
+   muddied diagnosis. Error-code map, since iMIS does not return a clean 401: a bad credential
+   on the token grant is **HTTP 400 "username or password is incorrect"**, while **HTTP 500
+   "unexpected exception"** means the request failed *before* the auth check — so a 500 never
+   means the account or password is wrong.
+
+2. **Parameterised IQA calls return HTTP 400 on the upgraded iMIS.** Any `/api/iqa` call that
+   carries an `&Parameter=` prompt (the course-lookup IQAs) returns 400, while the unprompted
+   registrations IQA succeeds — the upgrade changed prompt handling or dropped the prompt.
+   Workaround in place: **Course mapping = ID number**, so the pull resolves codes to Moodle
+   course ID numbers locally and never calls the lookup IQA. Revisit IQA mapping only once
+   Causeis confirms the correct query and prompt on the upgraded iMIS.
+
+3. **The Catalyst staging server's egress IP is not accepted by the dev iMIS.** The identical
+   request + service account succeeds from another server, but the Catalyst server gets HTTP
+   500 *before* the auth check (see the error-code map above). Catalyst egresses from a pool;
+   its staging egress IPs were supplied to Causeis for allow-listing on `sccadev`, framed as a
+   network/allow-list request. Re-test the connection once applied.
+
+Still outstanding: the Catalyst REST path is blocked until Causeis allow-lists the staging
+egress IPs; confirm the parameterised-IQA course lookup is not needed in prod (ID-number
+mapping covers it). One-writer rule still stands — don't run SOAP orders and the REST
+registration pull against the same courses.
