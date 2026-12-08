@@ -254,3 +254,42 @@ Sync provider is already **Direct REST API** (set in 7.0); keep *Registration sy
   web-service / event logs (inbound create/enrol, which bypass the plugin log).
 - Dry-run everything first; confirm records land **in iMIS**, not just a green audit row
   (set *SOAP success ResultCodes* so a bad `ResultCode` counts as a failure).
+
+## Run log
+
+### 2026-12-08 — Staging SOAP end-to-end pass
+
+Catalyst staging Moodle (prod copy) paired with the upgraded dev iMIS. SOAP transport
+exercised from the plugin's manual sync page; all paths confirmed:
+
+| Check | Result |
+|---|---|
+| Completion push → iMIS (`MoodleUpdate`) | pass |
+| Score note → iMIS (`MOODLENOTE`) | pass |
+| New order → create **new** user + enrol (`SendNewOrdersToMoodle`) | pass |
+| New order → enrol **existing** user, no create-collision strand | pass (2nd order) |
+| Cancellation → suspend, data kept (`SendCancelledOrdersToMoodle`) | pass |
+| Group sync (`UpdateMoodleGroups`) | pass |
+| Idempotent re-sync (already-sent order not re-pushed) | pass |
+
+Two gotchas cost real time — note them for prod cutover:
+
+1. **The inbound token must be on the hand-built service, not the plugin's own.** The ATS
+   `WEBSERVICE_TOKEN` was on the plugin's locked **Membership bridge** service (only
+   `get_completions_since` + `cancel_enrolment`), so `core_user_create_users` returned
+   `webservice_access_exception` however many functions were added to **ATS iMIS Bridge**.
+   The function list is edited on the hand-built service; the token must also be issued on
+   **that** service (§C). Capabilities (incl. ★ `webservice/rest:use`) live on the account's
+   **role**, never on the service's function list.
+2. **The target course must exist and be mapped in Moodle before its orders flow.** ATS
+   resolves each order's product to a Moodle course by ID number (e.g. `DERM_OCT26`). No
+   course, or an unmatched ID number, means nothing to enrol into. Launch sequence: create +
+   map the Moodle course first, then let its orders sync.
+
+Parity decision 3 (existing user + new order) passed: core create throws on an existing
+user, but ATS's get-then-create/enrol sequencing enrolled into the second course without
+stranding — the old vendor outage pattern did **not** recur.
+
+Still outstanding from this run: move the inbound service account off **Manager** to a
+least-privilege role before go-live; keep **one writer** per course (don't run SOAP orders
+and the REST registration pull against the same courses).
