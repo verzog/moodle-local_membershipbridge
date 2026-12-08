@@ -175,6 +175,8 @@ here, then cut over by flipping the settings and switching the iDMS push off.
 - [ ] **Member ID source = ID number**.
 - [ ] **Registrations IQA** set, returning active **and** cancelled rows (gate 5), *Available
   via REST API*, no required prompts; `MoodleCourseLookup` IQA + `MOODLE_PRODUCTS` rows in place.
+- [ ] **Sync provider = Direct iMIS REST API** (so the read-only checks below exercise REST;
+  Transport can stay SOAP until 7.B, since the sync provider is independent of pushes).
 - [ ] Start safe: push toggles **off**, both dry-runs **on**.
 
 ### 7.A Read-only / auth (safe on any environment)
@@ -182,8 +184,10 @@ here, then cut over by flipping the settings and switching the iDMS push off.
 - [ ] **A1 — token + a read:** `php local/membershipbridge/cli/test_rest.php` → proves the
   `POST /token` password grant works for the service account and a `GET` returns.
 - [ ] **A2 — registrations IQA reachable:** *Test connection* (manual sync page) with a member
-  ID → lists that member's rows over `GET /api/iqa`. An HTTP 400 shows iMIS's reason (filter
-  still prompting, not *Available via REST API*, or a mistyped path).
+  ID → lists that member's rows over `GET /api/iqa`. (Test connection runs on the **Sync
+  provider**, so it only exercises REST once 7.0 set it to Direct REST API — otherwise it tests
+  SOAP.) An HTTP 400 shows iMIS's reason (filter still prompting, not *Available via REST API*,
+  or a mistyped path).
 - [ ] **A3 — reads succeed under the ASI block:** audit log shows `GET /api/iqa` = success
   (gate 6). `403` = ASI block; `HTTP 0: URL is blocked` = Moodle cURL security.
 
@@ -207,7 +211,7 @@ test on `admin/sync.php`, and watch the audit log for the HTTP verbs.
 
 ### 7.C Inbound registration pull — dry-run, then live
 
-Set **Sync provider = Direct REST API**, *Registration sync: dry run* **on**.
+Sync provider is already **Direct REST API** (set in 7.0); keep *Registration sync: dry run* **on**.
 
 - [ ] **C1 — enrol dry-run:** run the enrolment sync (or a one-member manual sync) → report
   shows would-create / would-enrol **small** (staging already holds most accounts/enrolments),
@@ -230,8 +234,10 @@ Set **Sync provider = Direct REST API**, *Registration sync: dry run* **on**.
 
 - [ ] Only once 7.B + 7.C pass: **switch the iDMS push off** so **one** system enrols, keep
   Direct REST. Don't run both.
-- [ ] **Rollback** is config-only: Sync provider back to *ATS SOAP bridge* (or *Same as
-  connection provider*), or clear the Registrations IQA, and re-enable the iDMS push.
+- [ ] **Rollback** is config-only: set Sync provider explicitly to **ATS SOAP bridge**, or
+  clear the Registrations IQA, and re-enable the iDMS push. *Same as connection provider* only
+  rolls back if Transport is **also** returned to SOAP — while Transport is REST it still
+  resolves to REST, leaving registration writes on (the two-writer trap).
 - [ ] **Welcome email** (`CHANGEOVER-CHECKLIST.md` §R4): decide per course before the first full
   sync, which can enrol many at once.
 
