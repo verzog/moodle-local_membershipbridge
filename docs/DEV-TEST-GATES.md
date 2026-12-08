@@ -160,6 +160,85 @@ GET-by-name IQA plus `/api/Activity` and GenericEntity reads — none of the blo
   suspend a member whose active row was omitted. So during the outage treat a clean-looking
   but short result with suspicion — don't assume every short read is harmless.
 
+## 7. Direct REST provider — staging validation sequence
+
+Gates 1–6 are for the **SOAP (ATS bridge)** path. This section is the counterpart for
+validating the **Direct iMIS REST** provider on staging — the end state that retires ATS
+(`DIRECT-REST-ARCHITECTURE.md`; go-live runbook is `CHANGEOVER-CHECKLIST.md` §R). Prove it
+here, then cut over by flipping the settings and switching the iDMS push off.
+
+### 7.0 Config and pre-reqs
+
+- [ ] **REST base URL** = the iMIS **site root** (e.g. `https://<dev-imis>`), **no** `/api`.
+- [ ] **REST username / password** = a **dedicated** iMIS REST service account
+  (`RemoteService` + least privilege) — gate 4; confirm the iMIS API **licence** position.
+- [ ] **Member ID source = ID number**.
+- [ ] **Registrations IQA** set, returning active **and** cancelled rows (gate 5), *Available
+  via REST API*, no required prompts; `MoodleCourseLookup` IQA + `MOODLE_PRODUCTS` rows in place.
+- [ ] Start safe: push toggles **off**, both dry-runs **on**.
+
+### 7.A Read-only / auth (safe on any environment)
+
+- [ ] **A1 — token + a read:** `php local/membershipbridge/cli/test_rest.php` → proves the
+  `POST /token` password grant works for the service account and a `GET` returns.
+- [ ] **A2 — registrations IQA reachable:** *Test connection* (manual sync page) with a member
+  ID → lists that member's rows over `GET /api/iqa`. An HTTP 400 shows iMIS's reason (filter
+  still prompting, not *Available via REST API*, or a mistyped path).
+- [ ] **A3 — reads succeed under the ASI block:** audit log shows `GET /api/iqa` = success
+  (gate 6). `403` = ASI block; `HTTP 0: URL is blocked` = Moodle cURL security.
+
+### 7.B Outbound push — the upsert (controlled, staging only)
+
+Set **Transport = Direct iMIS REST API**, *Push completions* on. Use the *Push completion*
+test on `admin/sync.php`, and watch the audit log for the HTTP verbs.
+
+- [ ] **B1 — update existing:** push for a member who **already has** a `MOODLE` row for that
+  course → `GET /api/Activity` (find) then **`PUT /api/Activity/{SEQN}`** → confirm in iMIS the
+  existing row was updated, **no duplicate**. (This proves the §11 `PUT` contract on your iMIS.)
+- [ ] **B2 — create new:** push for a member with **no** row → **`POST /api/Activity`** → one row.
+- [ ] **B3 — idempotent:** repeat B1 and B2 → still exactly one row each (per-(contact,course)
+  lock + find-before-create).
+- [ ] **B4 — score is separate:** push a quiz/activity score → `POST /api/Activity` MOODLENOTE
+  (`Note2 = score`); the `MOODLE` completion row is **unchanged** (the invariant).
+- [ ] **B5 — confirm the §11 edges for your iMIS:** `PRODUCT_CODE` population (today `UF_1`
+  course id is always sent; on update the existing row's `PRODUCT_CODE` is preserved, not
+  re-resolved), and whether credit columns are needed (`rest_col_*`). Compare a REST-written
+  row against a SOAP/vendor-written one for parity.
+
+### 7.C Inbound registration pull — dry-run, then live
+
+Set **Sync provider = Direct REST API**, *Registration sync: dry run* **on**.
+
+- [ ] **C1 — enrol dry-run:** run the enrolment sync (or a one-member manual sync) → report
+  shows would-create / would-enrol **small** (staging already holds most accounts/enrolments),
+  unmapped events are only non-Moodle, **no** "status not recognised" lines, no surprise suspensions.
+- [ ] **C2 — cancel dry-run:** with cancelled (`C`) rows in the IQA (gate 5), the cancellation
+  sync shows the right members would be **suspended** (all-cancelled), active ones untouched.
+- [ ] **C3 — go live:** dry-run **off**, run again → spot-check a new registrant enrolled
+  (account created if needed: `saml2`, `idnumber` = iMIS ID), a cancelled member **suspended**
+  (grades/completion kept), and a re-registration **reactivated** without a second welcome email.
+- [ ] **C4 — safety:** confirm empty-read abort, the suspension guard (% + floor), and the
+  `EndDate` look-back behaviour.
+
+### 7.D Groups (if in scope)
+
+- [ ] Tutorial group sync is already REST regardless of transport — dry-run then live per
+  `CHANGEOVER-CHECKLIST.md` §T. (`GROUP_IQA_NAME` stays empty so the ATS group path is a no-op:
+  one writer.)
+
+### 7.E Cutover readiness (retire ATS)
+
+- [ ] Only once 7.B + 7.C pass: **switch the iDMS push off** so **one** system enrols, keep
+  Direct REST. Don't run both.
+- [ ] **Rollback** is config-only: Sync provider back to *ATS SOAP bridge* (or *Same as
+  connection provider*), or clear the Registrations IQA, and re-enable the iDMS push.
+- [ ] **Welcome email** (`CHANGEOVER-CHECKLIST.md` §R4): decide per course before the first full
+  sync, which can enrol many at once.
+
+> Why this is worth doing: direct REST deletes the failure class you hit on SOAP — no inbound
+> `WEBSERVICE_TOKEN` to delete, no ATS↔Moodle callback, no WSDL/endpoint or dev→prod-ATS tangle.
+> Inbound becomes a Moodle-side pull, so nothing calls into Moodle.
+
 ## Reading the results
 
 - A **success** row in the audit log means the HTTP call worked, **not** that an event
