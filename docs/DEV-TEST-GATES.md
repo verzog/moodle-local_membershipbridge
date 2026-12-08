@@ -293,3 +293,45 @@ stranding — the old vendor outage pattern did **not** recur.
 Still outstanding from this run: move the inbound service account off **Manager** to a
 least-privilege role before go-live; keep **one writer** per course (don't run SOAP orders
 and the REST registration pull against the same courses).
+
+### 2026-12-08 — Staging REST registration-pull validation + two vendor blockers
+
+Direct REST transport exercised against the upgraded dev iMIS (`sccadev`). Authentication,
+the registrations IQA read, and the registration pull end-to-end all pass; two
+environment-side blockers are logged for the vendors, neither a plugin fault.
+
+| Check | Result |
+|---|---|
+| REST auth (OAuth password grant → bearer token) | pass (service account) |
+| Registrations IQA read, all pages | pass |
+| Registration pull dry-run: read → map → enrol logic → report, no writes | pass |
+| Course mapping by **ID number** (same basis as SOAP) | pass |
+| Parameterised lookup IQA (`&Parameter=` prompt) | fail — HTTP 400 on upgraded iMIS |
+| REST call from the Catalyst staging server | fail — HTTP 500 (egress IP) |
+
+Findings, for prod cutover:
+
+1. **Authenticate with the dedicated service account, not a named user login.** The pull uses
+   the iMIS service account; a named user login (even a valid one) is the wrong choice and
+   muddied diagnosis. Error-code map, since iMIS does not return a clean 401: a bad credential
+   on the token grant is **HTTP 400 "username or password is incorrect"**, while **HTTP 500
+   "unexpected exception"** means the request failed *before* the auth check — so a 500 never
+   means the account or password is wrong.
+
+2. **Parameterised IQA calls return HTTP 400 on the upgraded iMIS.** Any `/api/iqa` call that
+   carries an `&Parameter=` prompt (the course-lookup IQAs) returns 400, while the unprompted
+   registrations IQA succeeds — the upgrade changed prompt handling or dropped the prompt.
+   Workaround in place: **Course mapping = ID number**, so the pull resolves codes to Moodle
+   course ID numbers locally and never calls the lookup IQA. Revisit IQA mapping only once
+   Causeis confirms the correct query and prompt on the upgraded iMIS.
+
+3. **The Catalyst staging server's egress IP is not accepted by the dev iMIS.** The identical
+   request + service account succeeds from another server, but the Catalyst server gets HTTP
+   500 *before* the auth check (see the error-code map above). Catalyst egresses from a pool;
+   its staging egress IPs were supplied to Causeis for allow-listing on `sccadev`, framed as a
+   network/allow-list request. Re-test the connection once applied.
+
+Still outstanding: the Catalyst REST path is blocked until Causeis allow-lists the staging
+egress IPs; confirm the parameterised-IQA course lookup is not needed in prod (ID-number
+mapping covers it). One-writer rule still stands — don't run SOAP orders and the REST
+registration pull against the same courses.
