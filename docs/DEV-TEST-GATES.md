@@ -335,3 +335,16 @@ Still outstanding: the Catalyst REST path is blocked until Causeis allow-lists t
 egress IPs; confirm the parameterised-IQA course lookup is not needed in prod (ID-number
 mapping covers it). One-writer rule still stands — don't run SOAP orders and the REST
 registration pull against the same courses.
+
+### 2026-12-10 — ASI API-block advisory reviewed; plugin endpoints clear
+
+ASI Tech Alert update ("API Access Blocked", under investigation, no patch yet) blocks the
+**Query**, **QueryService**, **Content** and **ContentService** endpoints; GET-based IQA
+queries continue to work. The plugin's REST calls use only `GET /api/iqa`, `/api/Activity`,
+a custom entity panel (e.g. `/api/MoodleTutorialGroup`) and `/token` — none on the blocked
+list, and the `/api/iqa` read was confirmed working on 2026-12-08. **No plugin change needed.**
+
+This is separate from the two REST blockers above: the Catalyst egress-IP **500** (a caller
+allow-list) and the parameterised-IQA **400** (a bad request from a renamed/changed lookup
+IQA, not an endpoint block). If being thorough, confirm ATS's middleware doesn't itself rely
+on the blocked endpoints for the SOAP path — an ATS-internals question, outside this plugin.
