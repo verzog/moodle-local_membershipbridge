@@ -348,3 +348,87 @@ This is separate from the two REST blockers above: the Catalyst egress-IP **500*
 allow-list) and the parameterised-IQA **400** (a bad request from a renamed/changed lookup
 IQA, not an endpoint block). If being thorough, confirm ATS's middleware doesn't itself rely
 on the blocked endpoints for the SOAP path — an ATS-internals question, outside this plugin.
+
+### 2026-12-14 — Staging SOAP per-contact pass (after connection fix); SSO isolated to the staging instance
+
+Catalyst staging Moodle (prod copy) + upgraded dev iMIS. The SOAP per-contact path was
+re-confirmed end-to-end after a connection-target fix; the nightly-batch timeout root cause
+was found; and the SSO failure was narrowed to a staging-only instance problem.
+
+**SOAP per-contact flow — all pass**
+
+| Check | Result |
+|---|---|
+| Test connection (`GetBridgeSettings`) + `MoodleGetUserProfile` | pass |
+| New order → enrol (`SendNewOrdersToMoodle`, `NumOrders 1`) | pass |
+| Cancellation → suspend, data kept (`SendCancelledOrdersToMoodle`) | pass (confirmed **Suspended**) |
+| Group sync (`UpdateMoodleGroups`) | pass |
+| Completion push idempotent / score note | pass (re-confirmed) |
+
+Findings, for prod cutover:
+
+1. **Connection target, not credentials.** An enrol create returned Moodle `invalidtoken`
+   because the ATS→Moodle callback was pointed at the **old dev Moodle**, where that
+   `WEBSERVICE_TOKEN` doesn't exist — not a bad token. Repointing `MOODLE_SETTINGS`
+   (`REST_ENDPOINT` / `COURSE_URL`) at the Catalyst staging Moodle cleared it. `CourseURL`
+   in `GetBridgeSettings` is the quick tell of which Moodle a bridge is wired to.
+
+2. **DEV-refresh left production values in `MOODLE_SETTINGS`.** After the dev iMIS DB refresh,
+   SSO URLs (`LOGIN_URL`, `*_NOT_AUTHORIZED_URL`) still pointed at the production SSO site,
+   which broke `GetBridgeSettings` / ATS reads with a 404. SAML metadata is unchanged by a
+   refresh (per ASI), but `MOODLE_SETTINGS` and the SSO URLs must be re-pointed to DEV.
+   Correcting them returned `ResultCode 0`.
+
+3. **Nightly all-users batch times out at ~60s even with `ws_timeout = 300`.** The SoapClient
+   *response read* is bounded by PHP `default_socket_timeout` (default 60s), not the plugin's
+   stream-context timeout or `connection_timeout`. `SendNewOrdersToMoodle` with an empty
+   `contactId` processes the **whole cohort** in one call, and against a fresh prod-copy with
+   no `MOODLE` receipts the unsynched-orders anti-join returns the maximum rows — worst case.
+   Single-contact sync and Test connection are unaffected. Fix options: raise
+   `default_socket_timeout` in the Catalyst **CLI** php.ini, or add a one-line
+   `ini_set('default_socket_timeout', $timeout)` in the client constructor (today it sets only
+   the stream-context timeout + `connection_timeout`). The durable fix for the backlog is the
+   REST registration pull (§7), which chunks instead of one giant call.
+
+**SSO (SAML) — isolated to the staging instance**
+
+Staging SSO fails with the saml2 generic error page (`samlref`), but the **identical account
+and identical saml2 config log in successfully on production** — so it is not a data, config,
+or user problem. Established from a `config_plugins` (`auth_saml2`) dump diff plus matching
+`{user}` rows on both sites:
+
+- Match is on **`idnumber ← UNIQUEID`** (not email). `idpattr = UNIQUEID`,
+  `mdlattr = idnumber`; the prod SAML query aliases `vBoCsContact.ID AS UNIQUEID`, so
+  **UNIQUEID is the iMIS contact/member ID**. The `Username` attribute (`vBoUser.UserId`) is
+  not the match key. (Earlier email/idnumber-mismatch guesses were wrong — both accounts are
+  identical: `username 22366`, `idnumber 22366`, `auth saml2`.)
+- The two saml2 configs are identical except `duallogin` (staging `3` / prod `2`) and plugin
+  **version** (staging newer) — both about login *initiation*, not matching.
+- The ACS receives and consumes the assertion; the failure is **post-consumption**.
+
+Leading suspect: **SimpleSAMLphp session state lost across staging's containers**
+(`tempdir = /tmp/simplesaml`; staging is multi-container ECS). If the login starts on one
+container and the ACS response lands on another with no shared session store / no sticky
+sessions, the in-flight state is lost → this error. Secondary: the newer auth_saml2 version on
+staging (the `Undefined property: $testendpoint` warning). **Production SSO is unaffected** —
+parked; a note went to Catalyst (samlref detail, container/session handling, version align).
+
+Data / go-live items surfaced:
+
+- **Anonymised dev emails.** An empty email blocks `core_user_create_users`
+  (`Email address is invalid`). Non-issue at prod cutover — production iMIS holds real emails.
+  Residual edge: a genuine duplicate email → `email already exists` on create.
+- **SSO requires an iMIS web login.** The SAML query's `INNER JOIN vBoUser ON ContactMaster = ID`
+  means only contacts with a `vBoUser` login release a `UNIQUEID`; a member without one cannot
+  SSO. Confirm with Causeis that every member who must log in is returned by that query, given
+  iMIS Cloud's login storage.
+- **`TOP 10000 ORDER BY ID`** in the SAML query is a latent ceiling: beyond 10k web-login
+  contacts, high-ID members fall off the list. Fine today; raise with Causeis.
+- **Rotate the dev inbound `WEBSERVICE_TOKEN`** — it was echoed in ATS error output during this
+  run (vendor error text always includes the token).
+
+Still outstanding: raise `default_socket_timeout` (Catalyst) so the nightly batch completes, or
+clear the backlog via the REST registration pull once the staging egress IPs are allow-listed
+(ASI); Catalyst to confirm production keeps SAML session state across containers (sticky sessions
+/ shared store) and runs the production auth_saml2 version; rotate the exposed dev token.
+One-writer rule still stands.
