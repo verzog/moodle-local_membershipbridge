@@ -1,8 +1,10 @@
 # Changelog
 
-All notable changes to the iMIS Bridge plugin (`local_imisbridge`) are documented
-in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+All notable changes to the Membership Bridge plugin (`local_membershipbridge`) are
+documented in this file. Releases before 2.0.0 were published as iMIS Bridge
+(`local_imisbridge`). The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.4.1] - 2026-11-27
 
