@@ -71,12 +71,30 @@ class observer {
             return;
         }
 
+        // Debounce repeat logins: when a cooldown is configured, skip re-queuing a
+        // sync for a user already synced within the window, so a burst of logins
+        // cannot flood the task queue or the membership system. The nightly tasks
+        // still sync everyone. A zero cooldown (the default) reads nothing and
+        // queues on every login, as before.
+        $cooldown = util::login_sync_cooldown();
+        if ($cooldown > 0) {
+            $last = (int)get_user_preferences('local_membershipbridge_lastloginsync', 0, $user->id);
+            if ($last > 0 && (time() - $last) < $cooldown) {
+                return;
+            }
+        }
+
         $task = new task\sync_user_task();
         // The Moodle user ID lets a privacy erasure find and delete this queued task.
         $task->set_custom_data(['imisid' => $imisid, 'userid' => (int)$user->id]);
 
         // Collapse repeat logins into a single queued sync.
         \core\task\manager::queue_adhoc_task($task, true);
+
+        // Start the cooldown window from this queued sync.
+        if ($cooldown > 0) {
+            set_user_preference('local_membershipbridge_lastloginsync', time(), $user->id);
+        }
     }
 
     /**

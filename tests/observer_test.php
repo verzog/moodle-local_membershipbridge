@@ -361,6 +361,85 @@ final class observer_test extends \advanced_testcase {
     }
 
     /**
+     * Remove queued adhoc tasks, standing in for cron draining the queue between
+     * logins: the login dedupe otherwise collapses repeats while one is pending,
+     * which would hide the cooldown's effect on a later login.
+     *
+     * @return void
+     */
+    private function drain_adhoc_queue(): void {
+        global $DB;
+        $DB->delete_records('task_adhoc');
+    }
+
+    /**
+     * With a cooldown configured, a repeat login within the window queues no
+     * further sync; once the window has passed, a login queues one again.
+     *
+     * @covers \local_membershipbridge\util::login_sync_cooldown
+     * @return void
+     */
+    public function test_user_loggedin_cooldown_suppresses_repeat_login(): void {
+        $this->resetAfterTest();
+
+        set_config('wsdl_url', 'https://example.invalid/wsmoodle.asmx?WSDL', 'local_membershipbridge');
+        set_config('login_sync_cooldown', 600, 'local_membershipbridge');
+
+        $user  = $this->getDataGenerator()->create_user(['username' => 'member123']);
+        $event = \core\event\user_loggedin::create([
+            'userid'   => $user->id,
+            'objectid' => $user->id,
+            'other'    => ['username' => $user->username],
+        ]);
+
+        // First login queues one sync and starts the cooldown window.
+        observer::user_loggedin($event);
+        $this->assertCount(1, \core\task\manager::get_adhoc_tasks(sync_user_task::class));
+
+        // Cron drains the queue; a second login within the window queues nothing.
+        $this->drain_adhoc_queue();
+        observer::user_loggedin($event);
+        $this->assertCount(0, \core\task\manager::get_adhoc_tasks(sync_user_task::class));
+
+        // Once the window has passed, a login queues a sync again.
+        set_user_preference('local_membershipbridge_lastloginsync', time() - 601, $user->id);
+        observer::user_loggedin($event);
+        $this->assertCount(1, \core\task\manager::get_adhoc_tasks(sync_user_task::class));
+    }
+
+    /**
+     * With no cooldown (the default), each login queues a sync again once the
+     * previous one has left the queue, and no cooldown timestamp is stored.
+     *
+     * @covers \local_membershipbridge\observer::user_loggedin
+     * @return void
+     */
+    public function test_user_loggedin_no_cooldown_queues_every_login(): void {
+        $this->resetAfterTest();
+
+        set_config('wsdl_url', 'https://example.invalid/wsmoodle.asmx?WSDL', 'local_membershipbridge');
+        // login_sync_cooldown is left unset, so it defaults to off.
+
+        $user  = $this->getDataGenerator()->create_user(['username' => 'member123']);
+        $event = \core\event\user_loggedin::create([
+            'userid'   => $user->id,
+            'objectid' => $user->id,
+            'other'    => ['username' => $user->username],
+        ]);
+
+        observer::user_loggedin($event);
+        $this->assertCount(1, \core\task\manager::get_adhoc_tasks(sync_user_task::class));
+
+        // After the queue is drained, the next login queues another sync.
+        $this->drain_adhoc_queue();
+        observer::user_loggedin($event);
+        $this->assertCount(1, \core\task\manager::get_adhoc_tasks(sync_user_task::class));
+
+        // No cooldown timestamp is stored when the feature is off.
+        $this->assertSame(0, (int)get_user_preferences('local_membershipbridge_lastloginsync', 0, $user->id));
+    }
+
+    /**
      * completion_push_data builds a pass record keyed on the numeric course id.
      *
      * @return void
