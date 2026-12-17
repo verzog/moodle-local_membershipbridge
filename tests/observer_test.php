@@ -418,7 +418,7 @@ final class observer_test extends \advanced_testcase {
         $this->resetAfterTest();
 
         set_config('wsdl_url', 'https://example.invalid/wsmoodle.asmx?WSDL', 'local_membershipbridge');
-        // login_sync_cooldown is left unset, so it defaults to off.
+        // The login_sync_cooldown setting is left unset, so it defaults to off.
 
         $user  = $this->getDataGenerator()->create_user(['username' => 'member123']);
         $event = \core\event\user_loggedin::create([
