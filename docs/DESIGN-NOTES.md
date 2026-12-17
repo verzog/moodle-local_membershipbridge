@@ -1,6 +1,6 @@
 # Membership Bridge — design notes from the vendor-bridge incident (14–15 Oct 2026)
 
-Lessons captured while diagnosing a production outage on SCCA's existing vendor
+Lessons captured while diagnosing a production outage on the organisation's existing vendor
 iMIS→Moodle bridge (`local_imis`, built by ATS). Each item is written as a
 requirement or caution for our own `local_membershipbridge` plugin. The thread running
 through all of it: when the vendor bridge broke, nothing in Moodle could tell us
@@ -77,7 +77,7 @@ For our plugin (do it differently):
 - This means a minimal, least-privilege service role works — the operator does
   not have to grant `manager` to make enrolment function. That is the whole
   point of a well-built web service: tight role, predictable behaviour.
-- Enrolling into hidden courses must work by design (SCCA deliberately runs
+- Enrolling into hidden courses must work by design (the site deliberately runs
   hidden courses with members enrolled and waiting). Don't block on visibility;
   check the enrol capability in context and proceed.
 - If enrolment genuinely can't proceed, return a specific error naming the
@@ -178,14 +178,14 @@ For our plugin:
 ## 7. Data handling
 
 - Don't make Moodle-optional fields mandatory. `city` is optional in Moodle
-  core; 596 of SCCA's ~2,000 SAML2 users have a blank city. A sparse member
+  core; 596 of the organisation's ~2,000 SAML2 users have a blank city. A sparse member
   record must still create an account. Declare optional params as `PARAM_TEXT`
   with a default of `''`.
 - Generate a random password for SSO accounts. The vendor sets
   `password = username = idnumber` (the iMIS ID). Since auth is SAML2 the
   password is never used for login, but a password equal to the username is weak
   by design. Generate a long random one.
-- Match existing users on `idnumber`/`username` = the iMIS ID (SCCA's match key).
+- Match existing users on `idnumber`/`username` = the iMIS ID (the organisation's match key).
 
 ## 8. Diagnostic discipline (a process lesson, not a code one)
 
@@ -202,11 +202,11 @@ obvious, so whoever debugs it doesn't have to reverse-engineer it from a generic
 `invalidparameter` through an ad-hoc SQL tool. Specific error codes, full error
 text in the log, and a status page that shows what actually happened.
 
-## Appendix — confirmed facts about the SCCA setup (reference)
+## Appendix — confirmed facts about the vendor setup (reference)
 
 - Vendor plugin: `local_imis` (ATS). Functions: `local_imis_get_users`,
   `_create_users`, `_update_users`, `_enrol_users`, `_unenrol_users`.
-- Bridge authenticates over REST to the SCCA Moodle REST endpoint
+- Bridge authenticates over REST to the Moodle REST endpoint
   (`/webservice/rest/server.php`).
 - Token stored in iMIS → Settings → General Lookup Tables → `MOODLE_SETTINGS` →
   `WEBSERVICE_TOKEN`. Same table: `REST_ENDPOINT`, `ROLE_ID=5` (role assigned on
@@ -216,4 +216,4 @@ text in the log, and a status page that shows what actually happened.
   account that made all historical create/enrol calls.
 - The outbound direction (Moodle→iMIS completions/grades) logs to
   `local_imis_logs`; inbound does not log there.
-- ATS support contacts: on file with SCCA operations.
+- ATS support contacts: on file internally.

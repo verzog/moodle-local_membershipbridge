@@ -1,7 +1,7 @@
 # iMIS plugin changeover checklist
 
-> This is SCCA's runbook, with SCCA's iMIS names and steps. For setting the plugin
-> up on another iMIS, see `SETUP.md`.
+> This is an example runbook, with example iMIS names and steps. For setting the plugin
+> up on your own iMIS, see `SETUP.md`.
 
 Confirming a successful switch from the vendor `local_imis` plugin to
 `local_membershipbridge` on the live Moodle. Use alongside `TEST-CHECKLIST.md`
@@ -525,7 +525,7 @@ log on long REST URLs).
   SysAdmin) with read access to the `MoodleTutorialGroup` panel and the course-lookup
   IQA. Confirm the licence position (`DIRECT-REST-ARCHITECTURE.md` §4). **Rotate any
   credential used during setup or testing** before go-live.
-- [ ] The course-lookup IQA (default `$/_SCCA/Events/MoodleCourseLookup`) has
+- [ ] The course-lookup IQA (default `$/_YourOrg/Events/MoodleCourseLookup`) has
   **"Available via REST API"** ticked and its **required `Code` prompt** in place.
   The plugin sends the prompt positionally as `&Parameter={code}/REG`.
 - [ ] Every event that has tutorial groups has a `MOODLE_PRODUCTS` row whose
@@ -539,7 +539,7 @@ log on long REST URLs).
 - [ ] **Existing rows have a Tutor value, not NULL.** Adding `Tutor` to a panel
   that already has rows leaves them NULL. iMIS then returns HTTP 500 when it reads,
   saves or deletes one of those rows on its own, so Mark as tutor, moves and Remove
-  fail for those people. (This was found on sccadev, 28/10/2026.) Straight after
+  fail for those people. (This was found on the staging iMIS, 28/10/2026.) Straight after
   adding the property, either set `Tutor = 0` where it is NULL and default the
   column to 0, or make `Tutor` a text property. Then check that you can Mark as
   tutor on someone who was allocated before the change. See `imis/README.md`.

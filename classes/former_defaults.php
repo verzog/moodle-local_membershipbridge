@@ -27,9 +27,9 @@ namespace local_membershipbridge;
 /**
  * Writes the pre-2.2.0 built-in values into settings an existing site left unset.
  *
- * Before 2.2.0 the course lookup fell back to SCCA's query and `/REG` suffix when
+ * Before 2.2.0 the course lookup fell back to a built-in query and `/REG` suffix when
  * those settings were blank or unset. 2.2.0 drops the built-in values so a new site
- * is not pointed at SCCA's iMIS; this keeps an upgraded (or migrated) site behaving
+ * is not pointed at another organisation's iMIS; this keeps an upgraded (or migrated) site behaving
  * exactly as before by storing the value it was using. A value the site set itself is
  * never changed.
  *
@@ -38,7 +38,7 @@ namespace local_membershipbridge;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class former_defaults {
-    /** @var string The course lookup IQA used when the setting was blank or unset. */
+    /** @var string The historical built-in course lookup IQA, kept verbatim so upgraded sites are unchanged. */
     public const COURSE_IQA = '$/_SCCA/Events/MoodleCourseLookup';
 
     /** @var string The course code suffix used when the setting was unset. */

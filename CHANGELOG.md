@@ -138,7 +138,7 @@ Wording only: no change to what the plugin does.
 
 ## [2.2.0] - 2026-10-29
 
-Makes the plugin usable by any iMIS organisation, not only SCCA. An existing site
+Makes the plugin usable by any iMIS organisation. An existing site
 behaves exactly as before: the upgrade keeps the values it was using.
 
 ### Added
@@ -154,16 +154,16 @@ behaves exactly as before: the upgrade keeps the values it was using.
   block at the top for its query, panel and property names.
 
 ### Changed
-- *Course lookup IQA* and *Registration product suffix* no longer default to SCCA's
-  `$/_SCCA/Events/MoodleCourseLookup` and `/REG`, and a blank query no longer falls
-  back to SCCA's. With the iMIS lookup chosen and no query set, the tutorial group
+- *Course lookup IQA* and *Registration product suffix* no longer default to a
+  built-in query and `/REG`, and a blank query no longer falls
+  back to a built-in one. With the iMIS lookup chosen and no query set, the tutorial group
   sync and the REST registration sync stop with an error instead of treating every
   event as unmapped.
-- The upgrade (and a migration from `local_imisbridge`) writes SCCA's former values
+- The upgrade (and a migration from `local_imisbridge`) writes the former built-in values
   into those settings where the site was relying on them, so nothing changes for an
   existing site. Values a site set itself are kept.
-- Setting descriptions use neutral examples instead of SCCA's names.
-- `docs/CHANGEOVER-CHECKLIST.md` is marked as SCCA's runbook.
+- Setting descriptions use neutral examples instead of organisation-specific names.
+- `docs/CHANGEOVER-CHECKLIST.md` is marked as an example runbook.
 
 ## [2.1.0] - 2026-10-28
 
@@ -546,7 +546,7 @@ behaves exactly as before: the upgrade keeps the values it was using.
     removals when they would exceed a configured share of its members, and a rule
     that an empty read makes no changes at all (never empties every group).
   - The code→course mapping is one replaceable function (`course_resolver`), reading
-    the `moodle_products` lookup IQA today so it can follow the Causeis program rework
+    the `moodle_products` lookup IQA today so it can follow the iMIS integrator's program rework
     without engine changes.
   - The sync engine is transport-agnostic (depends only on a `reader` and a
     `course_resolver`), with the direct-REST reader shipped today; it reuses the

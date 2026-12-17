@@ -1,6 +1,6 @@
 # iMIS ↔ Moodle vendor bridge — architecture (as discovered, 14–15 Oct 2026)
 
-Reference for the SCCA vendor bridge (ATS `local_imis`), reconstructed by
+Reference for the vendor bridge (ATS `local_imis`), reconstructed by
 diagnosis. Kept as the reference model for our own `local_membershipbridge` build.
 
 > Provenance note: sanitised internal notes. Individual names and the production
@@ -14,7 +14,7 @@ initiates outbound HTTPS calls to Moodle's REST web service endpoint. Moodle onl
 ever responds — it never calls out on the inbound (create/enrol) path.
 
 ```
-  iMIS (ATS cloud)                         Moodle (SCCA site)
+  iMIS (ATS cloud)                         Moodle (the site)
   ───────────────                          ──────────────────
   Registration /          HTTPS POST        /webservice/rest/server.php
   trigger occurs   ───────────────────►     ?wstoken=<TOKEN>
@@ -97,7 +97,7 @@ enrols. (Our build must decouple these.)
 The vendor's `local_imis_enrol_users` calls `require_login($course)` internally.
 For a **hidden** course, `require_login()` runs access checks that a full
 **manager** passes but a minimal web-service role does **not** — even with
-`moodle/course:viewhiddencourses` granted. SCCA runs hidden courses with members
+`moodle/course:viewhiddencourses` granted. The site runs hidden courses with members
 enrolled, so the enrolling account **must** effectively have manager-level course
 access. This is why:
 

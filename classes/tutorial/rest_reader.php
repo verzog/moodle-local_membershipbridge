@@ -30,7 +30,7 @@ use local_membershipbridge\rest_client;
  * Direct-REST {@see reader}: reads the iMIS MoodleTutorialGroup business object.
  *
  * The panel is a contact-parented, multi-instance business object. Over the iMIS
- * REST API each instance exposes (confirmed on sccadev, 22/10/2026): ID (the iMIS
+ * REST API each instance exposes (confirmed on the staging iMIS, 22/10/2026): ID (the iMIS
  * id, which matches the Moodle username), Ordinal, CreatedOn, UpdatedOn, Code and
  * Moodlegroupname. One unfiltered paged GET returns every instance across all
  * contacts, which is exactly the authoritative set the sync needs.

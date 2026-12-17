@@ -30,13 +30,13 @@ use local_membershipbridge\rest_client;
  * Direct-REST {@see course_resolver}: reads the MOODLE_PRODUCTS lookup IQA.
  *
  * The IQA has a **required `Code` prompt**, supplied over REST as `&Parameter=<value>`
- * (confirmed on sccadev 22/10/2026: the prompt matches the full product code, so
+ * (confirmed on the staging iMIS, 22/10/2026: the prompt matches the full product code, so
  * `Parameter=ATS_BRIDGE/REG` returns `Description = 7` while the bare code returns no
  * rows). So this resolves one code at a time — sending the registration product code
  * `{code}/REG` (the panel stores only the bare event code) — and reads the Description
  * column from the returned row. Results are cached per code for the run. The query
  * name and suffix are settings (*Tutorial course IQA* and *Course code suffix*), so
- * this can follow the Causeis program rework without code changes. There is no
+ * this can follow the iMIS integrator's program rework without code changes. There is no
  * built-in query: with none set, building the resolver fails, so a sync stops
  * rather than treating every code as unmapped.
  *

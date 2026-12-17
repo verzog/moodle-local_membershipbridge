@@ -612,7 +612,7 @@ class rest_client implements \local_membershipbridge\provider\org_sync_provider 
      * (throws) rather than returning a partial set: callers rely on completeness, and
      * a short read of a lookup could otherwise make valid codes look unmapped.
      *
-     * @param string $queryname  The IQA document path, e.g. '$/_SCCA/Events/MoodleCourseLookup'.
+     * @param string $queryname  The IQA document path, e.g. '$/_YourOrg/Events/MoodleCourseLookup'.
      * @param array  $parameters Prompt values in prompt order (empty for an unprompted query).
      * @return array The result row entities (objects).
      */

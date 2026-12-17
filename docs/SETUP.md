@@ -1,7 +1,7 @@
 # Setting up Membership Bridge for your iMIS
 
 A guide for any organisation using iMIS. It covers what to build in iMIS and which
-settings to fill in. SCCA's own go-live runbook is `CHANGEOVER-CHECKLIST.md`; this
+settings to fill in. An example go-live runbook is `CHANGEOVER-CHECKLIST.md`; this
 guide is the general version.
 
 All settings are under *Site administration → Plugins → Local plugins → Membership
