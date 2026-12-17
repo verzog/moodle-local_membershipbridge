@@ -1,6 +1,14 @@
 name: Moodle Plugin CI
 
-on: [push, pull_request]
+# Run the matrix once per change. Listing both events as `on: [push, pull_request]`
+# runs the whole matrix twice on every PR push (once for push, once for
+# pull_request) - wasted Actions minutes. pull_request covers PR branches;
+# push covers the default branch after merge.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
 
 env:
   TZ: Australia/Sydney
@@ -26,7 +34,9 @@ jobs:
           --health-timeout 5s
           --health-retries 3
       mariadb:
-        image: mariadb:11
+        # Pinned to 11.4+: the 5.3 install fails on MariaDB 11.0-11.3, and the
+        # floating `11` tag could drift below 11.4.
+        image: mariadb:11.4
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: "true"
           MYSQL_CHARACTER_SET_SERVER: "utf8mb4"
@@ -117,6 +127,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: moodle-plugin-ci phpunit --fail-on-warning
 
+      # Behat runs on a single cell (§1: one cell only). It is browser-driven, so
+      # repeating it across the matrix wastes minutes; moodle-plugin-ci starts its
+      # own Chrome/Selenium on GitHub-hosted runners, so no service block is needed.
       - name: Behat features
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.moodle-branch == 'MOODLE_503_STABLE' && matrix.database == 'pgsql' }}
         run: moodle-plugin-ci behat --profile chrome --auto-rerun 3
