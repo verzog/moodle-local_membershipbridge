@@ -323,15 +323,15 @@ Findings, for prod cutover:
    registrations IQA succeeds — the upgrade changed prompt handling or dropped the prompt.
    Workaround in place: **Course mapping = ID number**, so the pull resolves codes to Moodle
    course ID numbers locally and never calls the lookup IQA. Revisit IQA mapping only once
-   Causeis confirms the correct query and prompt on the upgraded iMIS.
+   the iMIS integrator confirms the correct query and prompt on the upgraded iMIS.
 
 3. **The Catalyst staging server's egress IP is not accepted by the dev iMIS.** The identical
    request + service account succeeds from another server, but the Catalyst server gets HTTP
    500 *before* the auth check (see the error-code map above). Catalyst egresses from a pool;
-   its staging egress IPs were supplied to Causeis for allow-listing on the staging iMIS, framed as a
+   its staging egress IPs were supplied to the iMIS integrator for allow-listing on the staging iMIS, framed as a
    network/allow-list request. Re-test the connection once applied.
 
-Still outstanding: the Catalyst REST path is blocked until Causeis allow-lists the staging
+Still outstanding: the Catalyst REST path is blocked until the iMIS integrator allow-lists the staging
 egress IPs; confirm the parameterised-IQA course lookup is not needed in prod (ID-number
 mapping covers it). One-writer rule still stands — don't run SOAP orders and the REST
 registration pull against the same courses.
@@ -420,10 +420,10 @@ Data / go-live items surfaced:
   Residual edge: a genuine duplicate email → `email already exists` on create.
 - **SSO requires an iMIS web login.** The SAML query's `INNER JOIN vBoUser ON ContactMaster = ID`
   means only contacts with a `vBoUser` login release a `UNIQUEID`; a member without one cannot
-  SSO. Confirm with Causeis that every member who must log in is returned by that query, given
+  SSO. Confirm with the iMIS integrator that every member who must log in is returned by that query, given
   iMIS Cloud's login storage.
 - **`TOP 10000 ORDER BY ID`** in the SAML query is a latent ceiling: beyond 10k web-login
-  contacts, high-ID members fall off the list. Fine today; raise with Causeis.
+  contacts, high-ID members fall off the list. Fine today; raise with the iMIS integrator.
 - **Rotate the dev inbound `WEBSERVICE_TOKEN`** — it was echoed in ATS error output during this
   run (vendor error text always includes the token).
 

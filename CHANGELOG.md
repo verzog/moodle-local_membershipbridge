@@ -546,7 +546,7 @@ behaves exactly as before: the upgrade keeps the values it was using.
     removals when they would exceed a configured share of its members, and a rule
     that an empty read makes no changes at all (never empties every group).
   - The code→course mapping is one replaceable function (`course_resolver`), reading
-    the `moodle_products` lookup IQA today so it can follow the Causeis program rework
+    the `moodle_products` lookup IQA today so it can follow the iMIS integrator's program rework
     without engine changes.
   - The sync engine is transport-agnostic (depends only on a `reader` and a
     `course_resolver`), with the direct-REST reader shipped today; it reuses the

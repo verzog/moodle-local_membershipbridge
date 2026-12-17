@@ -36,7 +36,7 @@ use local_membershipbridge\rest_client;
  * `{code}/REG` (the panel stores only the bare event code) — and reads the Description
  * column from the returned row. Results are cached per code for the run. The query
  * name and suffix are settings (*Tutorial course IQA* and *Course code suffix*), so
- * this can follow the Causeis program rework without code changes. There is no
+ * this can follow the iMIS integrator's program rework without code changes. There is no
  * built-in query: with none set, building the resolver fails, so a sync stops
  * rather than treating every code as unmapped.
  *

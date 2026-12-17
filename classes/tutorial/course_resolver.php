@@ -29,7 +29,7 @@ namespace local_membershipbridge\tutorial;
  *
  * This is deliberately a one-method interface so the code→course mapping is a
  * single replaceable function. Today it reads the iMIS moodle_products lookup
- * ({@see rest_course_resolver}); when the Causeis program rework changes where
+ * ({@see rest_course_resolver}); when the iMIS integrator's program rework changes where
  * program-to-course links live, only a new implementation is needed, not changes
  * to {@see group_sync}.
  *
