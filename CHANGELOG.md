@@ -6,6 +6,27 @@ documented in this file. Releases before 2.0.0 were published as iMIS Bridge
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.2] - 2026-12-17
+
+Adds an optional cooldown for login-triggered syncs, and removes
+organisation-specific names from the documentation and examples so the plugin reads
+as a general iMIS integration. Nothing changes for learners, and existing sites are
+unaffected on upgrade.
+
+### Added
+- **Login sync cooldown** setting: when set, repeat logins by the same user within
+  the chosen window no longer re-queue a per-user sync, so a busy sign-in period
+  cannot flood the task queue or the membership system. Defaults to off (a sync is
+  queued on every login, as before); the nightly scheduled tasks still sync everyone.
+
+### Changed
+- Documentation, setting examples and sample IQA paths now use neutral placeholders
+  instead of a specific organisation's names, so the plugin reads as a general iMIS
+  integration. The built-in backward-compatibility default is unchanged, so an
+  upgraded site behaves exactly as before.
+- CI: the test matrix runs once per change instead of twice, Behat runs on a single
+  cell, and the MariaDB image is pinned to 11.4. No effect on the installed plugin.
+
 ## [2.4.1] - 2026-11-27
 
 A small fix to the audit log. Nothing changes for learners, and no setting needs changing.
