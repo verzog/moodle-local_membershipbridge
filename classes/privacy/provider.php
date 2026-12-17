@@ -50,7 +50,8 @@ use core_privacy\local\request\writer;
 class provider implements
     \core_privacy\local\metadata\provider,
     \core_privacy\local\request\core_userlist_provider,
-    \core_privacy\local\request\plugin\provider {
+    \core_privacy\local\request\plugin\provider,
+    \core_privacy\local\request\user_preference_provider {
     /**
      * Describe the personal data the plugin stores and transmits.
      *
@@ -97,7 +98,31 @@ class provider implements
             'privacy:metadata:imis'
         );
 
+        $collection->add_user_preference(
+            'local_membershipbridge_lastloginsync',
+            'privacy:metadata:preference:lastloginsync'
+        );
+
         return $collection;
+    }
+
+    /**
+     * Export the user's stored plugin preferences.
+     *
+     * @param int $userid The user to export for.
+     * @return void
+     */
+    public static function export_user_preferences(int $userid): void {
+        $value = get_user_preferences('local_membershipbridge_lastloginsync', null, $userid);
+        if ($value === null) {
+            return;
+        }
+        writer::export_user_preference(
+            'local_membershipbridge',
+            'local_membershipbridge_lastloginsync',
+            transform::datetime((int)$value),
+            get_string('privacy:metadata:preference:lastloginsync', 'local_membershipbridge')
+        );
     }
 
     /**

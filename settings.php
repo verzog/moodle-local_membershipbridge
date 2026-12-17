@@ -259,6 +259,15 @@ if ($hassiteconfig) {
         1
     ));
 
+    // Debounce window for the login syncs above. Zero (the default) keeps the
+    // original behaviour of queuing a sync on every login.
+    $settings->add(new admin_setting_configduration(
+        'local_membershipbridge/login_sync_cooldown',
+        get_string('login_sync_cooldown', 'local_membershipbridge'),
+        get_string('login_sync_cooldown_desc', 'local_membershipbridge'),
+        0
+    ));
+
     $settings->add(new admin_setting_configcheckbox(
         'local_membershipbridge/push_completions',
         get_string('push_completions', 'local_membershipbridge'),

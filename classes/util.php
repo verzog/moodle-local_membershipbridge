@@ -77,6 +77,22 @@ class util {
     }
 
     /**
+     * The login-sync cooldown in seconds.
+     *
+     * Repeat logins by the same user within this window do not re-queue a per-user
+     * sync, so a burst of logins cannot flood the task queue or the membership
+     * system. Zero (the default) disables the cooldown and preserves the original
+     * behaviour of queuing on every login. The nightly scheduled tasks still sync
+     * everyone regardless of this setting.
+     *
+     * @return int The cooldown in seconds, or 0 when disabled.
+     */
+    public static function login_sync_cooldown(): int {
+        $value = (int)get_config('local_membershipbridge', 'login_sync_cooldown');
+        return $value > 0 ? $value : 0;
+    }
+
+    /**
      * The activity types (module names) whose grades are pushed to iMIS as score
      * notes, from the `push_score_modules` checklist. Empty (the default) means none.
      *
