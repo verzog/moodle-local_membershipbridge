@@ -9,7 +9,7 @@ Short version: **yes for sending results** (completions and scores) once the WSD
 AuthToken and member-ID source are right — but **three things are not covered by
 SOAP settings alone**, called out in §1. Companion guides: `SETUP.md` (full
 setup), `TESTING.md` (how to test safely, including against production),
-`CHANGEOVER-CHECKLIST.md` (SCCA's own go-live runbook).
+`CHANGEOVER-CHECKLIST.md` (an example go-live runbook).
 
 All plugin settings are under *Site administration → Plugins → Local plugins →
 Membership Bridge*.

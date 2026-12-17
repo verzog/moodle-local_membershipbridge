@@ -296,7 +296,7 @@ and the REST registration pull against the same courses).
 
 ### 2026-12-08 — Staging REST registration-pull validation + two vendor blockers
 
-Direct REST transport exercised against the upgraded dev iMIS (`sccadev`). Authentication,
+Direct REST transport exercised against the upgraded dev iMIS (the staging instance). Authentication,
 the registrations IQA read, and the registration pull end-to-end all pass; two
 environment-side blockers are logged for the vendors, neither a plugin fault.
 
@@ -328,7 +328,7 @@ Findings, for prod cutover:
 3. **The Catalyst staging server's egress IP is not accepted by the dev iMIS.** The identical
    request + service account succeeds from another server, but the Catalyst server gets HTTP
    500 *before* the auth check (see the error-code map above). Catalyst egresses from a pool;
-   its staging egress IPs were supplied to Causeis for allow-listing on `sccadev`, framed as a
+   its staging egress IPs were supplied to Causeis for allow-listing on the staging iMIS, framed as a
    network/allow-list request. Re-test the connection once applied.
 
 Still outstanding: the Catalyst REST path is blocked until Causeis allow-lists the staging

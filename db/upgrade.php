@@ -34,7 +34,7 @@
  */
 function xmldb_local_membershipbridge_upgrade($oldversion) {
     if ($oldversion < 2026102901) {
-        // 2.2.0 drops the built-in SCCA course lookup query and /REG suffix; keep
+        // 2.2.0 drops the built-in course lookup query and /REG suffix; keep
         // this site on the values it was using.
         \local_membershipbridge\former_defaults::pin();
         upgrade_plugin_savepoint(true, 2026102901, 'local', 'membershipbridge');

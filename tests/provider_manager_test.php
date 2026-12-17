@@ -119,7 +119,7 @@ final class provider_manager_test extends \advanced_testcase {
         $this->assertFalse(manager::sync_configured());
         $this->assertNull(manager::org_sync_instance());
 
-        set_config('reg_iqa', '$/_SCCA/Events/Registrations', 'local_membershipbridge');
+        set_config('reg_iqa', '$/_YourOrg/Events/Registrations', 'local_membershipbridge');
         $this->assertTrue(manager::sync_configured());
         $this->assertInstanceOf(rest_client::class, manager::org_sync_instance());
     }

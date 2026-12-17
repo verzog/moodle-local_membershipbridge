@@ -46,10 +46,18 @@ final class rest_course_resolver_test extends \advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
-        // The lookup has no built-in query or suffix since 2.2.0: set SCCA's, as an
-        // upgraded SCCA site has them.
-        set_config('tutorial_course_iqa', '$/_SCCA/Events/MoodleCourseLookup', 'local_membershipbridge');
-        set_config('tutorial_course_code_suffix', '/REG', 'local_membershipbridge');
+        // The lookup has no built-in query or suffix since 2.2.0: set the former
+        // built-in default, as an upgraded site has it.
+        set_config(
+            'tutorial_course_iqa',
+            \local_membershipbridge\former_defaults::COURSE_IQA,
+            'local_membershipbridge'
+        );
+        set_config(
+            'tutorial_course_code_suffix',
+            \local_membershipbridge\former_defaults::COURSE_SUFFIX,
+            'local_membershipbridge'
+        );
     }
 
     /**

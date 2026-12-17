@@ -71,7 +71,7 @@ bridge are configured on their side. On a freshly provisioned or packaged Moodle
 > 2. **Sandbox credentials + fixtures.** Use an **AuthToken issued for the
 >    sandbox** (a prod token against the sandbox fails — token and endpoint must
 >    share an environment), and have sandbox fixtures to hit: a known contact id,
->    and (for C3–C6) a product/course mapping, order and group. Our normal SCCA
+>    and (for C3–C6) a product/course mapping, order and group. Our normal
 >    test contact/mappings do **not** exist in the ATS sandbox, so a
 >    data-dependent call failing there is a fixture gap, not a contract bug.
 > 3. **Callback Moodle (C3–C5 only).** `SendNewOrdersToMoodle`,
